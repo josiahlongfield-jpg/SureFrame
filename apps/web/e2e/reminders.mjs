@@ -113,9 +113,10 @@ await pro.click("a[href^='/clients/']:has-text('Riley Client')");
 await pro.waitForURL("**/clients/**");
 const clientId = pro.url().split("/clients/")[1];
 
-// 3. A weekly to-do, due on a Sunday at least 8 days away, at 9am
+// 3. A weekly to-do, due on a Sunday at least 9 days away, at 9am: a day more than the "1 week before" reminder needs,
+// so it's still to come wherever the test's time zone is ahead of this machine's (on a Saturday evening in UTC it isn't otherwise).
 const d = new Date();
-d.setDate(d.getDate() + 8 + ((7 - ((d.getDay() + 8) % 7)) % 7));
+d.setDate(d.getDate() + 9 + ((7 - ((d.getDay() + 9) % 7)) % 7));
 const pad = (n) => String(n).padStart(2, "0");
 const dueLocal = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T09:00`;
 await pro.fill('textarea[aria-label="New to-do"]', "Record your weekly check-in");
@@ -137,7 +138,7 @@ await pro.selectOption('select[aria-label="Reminder unit"]', "hour");
 await pro.click("text=Add reminder");
 ok("Email Riley ticked by default", await pro.isChecked("text=Email Riley"));
 // Riley hasn't opened their personal link yet, and a reminder email's link carries no key (MAIL-1).
-ok("the form says Riley gets emails once they've opened their link", ((await pro.textContent("[data-testid=reminder-needs-link]", { timeout: 5000 }).catch(() => "")) ?? "").trim() === "Riley gets reminder emails once they've opened their personal link.");
+ok("the form says Riley gets emails once they've opened their link", ((await pro.textContent("[data-testid=reminder-needs-link]", { timeout: 5000 }).catch(() => "")) ?? "").trim() === "Riley Client gets reminder emails once they've opened their personal link.");
 await pro.screenshot({ path: `${shots}/reminder-form.png`, fullPage: true });
 await pro.click("form >> button:has-text('Add')");
 await pro.waitForSelector("li:has-text('Record your weekly check-in')");
@@ -158,7 +159,7 @@ sql(`update "Client" set "linkOpenedAt" = now() where id='${clientId}'`);
 await pro.reload();
 await pro.waitForSelector("li:has-text('Record your weekly check-in')");
 const rowAfter = await pro.textContent("li:has-text('Record your weekly check-in')");
-ok("row shows reminders and who gets them", rowAfter.includes("1 week before, 1 day before, On the day at 8am, 2 hours before") && rowAfter.includes("· Riley"), rowAfter);
+ok("row shows reminders and who gets them", rowAfter.includes("1 week before, 1 day before, On the day at 8am, 2 hours before") && rowAfter.includes("· Riley Client"), rowAfter);
 sql(`update "Reminder" set "sendAt" = now() - interval '1 minute' where id = (select id from "Reminder" where "itemId"='${itemId}' and "sentAt" is null order by "sendAt" limit 1)`);
 const run1 = await cron();
 ok("reminder job sent 1", run1.body?.sent === 1, JSON.stringify(run1.body));
