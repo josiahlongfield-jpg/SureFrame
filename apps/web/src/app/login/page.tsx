@@ -79,7 +79,7 @@ export default async function Login({ searchParams }: { searchParams: Promise<{ 
       <div className="w-full max-w-sm rounded-2xl border border-line bg-surface p-6 shadow-sm sm:p-8 short:p-4">
         <Logo tone="dark" />
         <h1 className="mt-6 short:mt-3 text-xl font-semibold text-ink" data-testid="login-heading">
-          {claude ? "Connect Claude" : creating ? "Create your free account" : joining ? "Sign in to join your team" : "Sign in"}
+          {claude ? "Connect Claude" : picked ? "Sign in or create your account" : creating ? "Create your free account" : joining ? "Sign in to join your team" : "Sign in"}
         </h1>
         <p className="mt-1 text-sm text-muted" data-testid="login-lead">
           {picked

@@ -24,7 +24,24 @@ type Preview = {
   staffSeats?: { from: number; to: number } | null;
   /** A code taken off this switch (lib/offers.ts upgradeOffer). */
   offer: { code: string; summary: string } | null;
+  /** The extras the business has now. */
+  extras?: { clientSeats: number; cloudBackup: boolean; aiAssist: boolean };
 };
+
+/** "Your extra clients and cloud backup carry over." Only what the business has; nothing when it has none. */
+function carriesOver(p: Preview, name: string) {
+  const x = p.extras;
+  if (!x) return "";
+  const items = [
+    x.clientSeats > 0 && !(p.seats && p.seats.to === 0) ? "extra clients" : null,
+    x.cloudBackup ? "cloud backup" : null,
+    x.aiAssist ? "AI add-on" : null,
+  ].filter((i): i is string => !!i);
+  if (!items.length) return "";
+  const list = items.length === 1 ? items[0] : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+  const verb = items.length === 1 && items[0] !== "extra clients" ? "carries" : "carry";
+  return `Your ${list} ${verb} over${x.aiAssist ? ` (the AI add-on moves to ${name}'s price)` : ""}.`;
+}
 
 const money = (cents: number, currency: string) => {
   const amount = new Intl.NumberFormat("en-US", { style: "currency", currency: currency.toUpperCase() }).format(cents / 100);
@@ -219,10 +236,8 @@ export default function UpgradeButton({
         <DialogShell title={`Switch to ${name}?`} onClose={busy ? undefined : close} testId="plan-confirm">
             <p className="mt-3 text-sm text-muted">
               {name} is US${price} a {interval}, plus any tax.{" "}
-              {confirm.seats
-                ? `Your cloud backup and AI add-on carry over (the AI add-on moves to ${name}'s price).`
-                : `Your extra clients, cloud backup and AI add-on carry over (the AI add-on moves to ${name}'s price).`}{" "}
-              {!confirm.staffSeats && "Extra staff logins are only on Studio and Agency."}
+              {carriesOver(confirm, name)}{" "}
+              {!confirm.staffSeats && PLANS[plan].staffSeats <= 1 && "Extra staff logins are only on Studio and Agency."}
             </p>
             {confirm.staffSeats && (
               <p className="mt-3 rounded-xl border border-ok-line bg-ok-bg p-3 text-sm text-ok-fg" data-testid="staff-removed">

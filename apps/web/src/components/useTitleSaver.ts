@@ -75,6 +75,15 @@ export function useTitleSaver(videoId: string, initial: string, onSaved?: (title
   /** Save now (Enter, or leaving the box). */
   const flush = useCallback(() => send(), [send]);
 
+  // Back online after a save failed: try again, as the error message promises.
+  useEffect(() => {
+    const online = () => {
+      if (pending.current !== null) void send();
+    };
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, [send]);
+
   // Leaving the page, hiding it (switching apps on a phone) or moving to another page in the app: save what's typed.
   useEffect(() => {
     const leave = () => void send(true);

@@ -42,7 +42,7 @@ export default function RecoverUploads({ always = false, client = false }: { alw
   if (waiting !== null && !done.length)
     return (
       <div role="status" data-testid="recovering-upload" className="border-t border-line bg-surface px-4 py-2 text-center text-sm text-muted">
-        Finishing a recording that was interrupted. It&rsquo;ll be ready {readyIn(waiting)}.
+        Finishing {client ? "your reply" : "a recording"} that was interrupted. It&rsquo;ll be ready {readyIn(waiting)}.
       </div>
     );
   if (!done.length)
@@ -54,7 +54,8 @@ export default function RecoverUploads({ always = false, client = false }: { alw
     ) : null;
   return (
     <div role="status" data-testid="recovered-uploads" className="border-t border-ok-line bg-ok-bg px-4 py-2 text-center text-sm text-ok-fg">
-      Finished uploading {done.length === 1 ? "a recording that was interrupted" : `${done.length} recordings that were interrupted`}.{" "}
+      {/* What a client records is a reply. */}
+      Finished uploading {done.length === 1 ? `${client ? "your reply" : "a recording"} that was interrupted` : `${done.length} ${client ? "replies" : "recordings"} that were interrupted`}.{" "}
       {done.length === 1 ? (
         <Link className="font-medium underline" href={`/v/${done[0]}`}>View it</Link>
       ) : (

@@ -88,8 +88,10 @@ export const POST = handle(async (req: Request) => {
     }
     const seats = await seatUsage(workspace, tx);
     const left = seats.limit - seats.used;
-    if (left <= 0) throw new HttpError(402, `All ${seats.limit} client seats are in use. Add more seats or delete a client first.`);
-    if (wanted.length > left) throw new HttpError(402, `That's ${wanted.length} clients, but only ${left} client ${left === 1 ? "seat is" : "seats are"} left. Add more seats, or add fewer clients.`);
+    // Seats can only be bought on a paid subscription: Free (and a plan we gave free of charge) is told how to get more instead.
+    const more = workspace.plan === "FREE" ? "Choose a paid plan for more clients" : workspace.stripeSubscriptionId ? "Add more seats" : "Subscribe to a paid plan to add seats";
+    if (left <= 0) throw new HttpError(402, `All ${seats.limit} client seats are in use. ${more}, or delete a client first.`);
+    if (wanted.length > left) throw new HttpError(402, `That's ${wanted.length} clients, but only ${left} client ${left === 1 ? "seat is" : "seats are"} left. ${more}, or add fewer clients.`);
     // An address that turned this business's emails off before (a deleted client added again) starts with them off (MAIL-10).
     const optedOut = await optedOutBefore(workspace.id, wanted.map((c) => c.email), tx);
     const out = [];

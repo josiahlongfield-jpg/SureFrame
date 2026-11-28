@@ -145,6 +145,8 @@ export default function Recorder({
   const [cameraWithScreen, setCameraWithScreen] = useState(true);
   // Safari floats the camera in a bubble but can't draw it into the video: it's only in the video when the whole screen is shared.
   const [composes, setComposes] = useState(true);
+  // Whether this browser can float the camera in its own small window (not Firefox).
+  const [canBubble, setCanBubble] = useState(true);
   // Where the camera circle sits in a Screen + camera recording: bottom left unless the
   // person drags it or picks another corner, before or while recording. Remembered in this browser.
   const [corner, setCorner] = useState<CameraCorner>("bottom-left");
@@ -166,6 +168,7 @@ export default function Recorder({
   useEffect(() => {
     setCameraWithScreen(canComposeCamera() || "documentPictureInPicture" in window || document.pictureInPictureEnabled === true);
     setComposes(canComposeCamera());
+    setCanBubble("documentPictureInPicture" in window || document.pictureInPictureEnabled === true);
   }, []);
   useEffect(() => {
     setFrontBack(hasFrontAndBack());
@@ -354,7 +357,7 @@ export default function Recorder({
       if (found.length > 0 && noCamera) {
         setNoCamera(false);
         setMode("screen+camera");
-        setNotice("Camera found, so Screen and camera is selected again.");
+        setNotice("Camera found, so Screen + Camera is selected again.");
       } else if (mode !== "screen" && cameraDown()) {
         setCamRetry((n) => n + 1);
       }
@@ -625,7 +628,7 @@ export default function Recorder({
         // of it: stop here, with the reason shown, rather than keep recording into nothing.
         if (s.closed && live.current?.uploader === uploader) void stop();
       });
-      const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType, videoBitsPerSecond: bitrateFor(quality) });
+      const recorder = new MediaRecorder(new MediaStream(tracks), { mimeType, videoBitsPerSecond: bitrateFor(mode === "camera" ? (Math.min(quality, 1080) as Quality) : quality) });
       // Each chunk is sealed with its place in the recording, so the stored file can't be reordered unnoticed.
       const sealChunk = frameSealer(videoKey);
       recorder.ondataavailable = (e) => {
@@ -939,7 +942,7 @@ export default function Recorder({
             </div>
           )}
           {mode === "screen+camera" && (
-            <CameraCircle corner={corner} onCorner={setCorner}>
+            <CameraCircle corner={corner} onCorner={setCorner} movable={composes}>
               <video key={previewKey} ref={previewRef} autoPlay muted playsInline className={`h-full w-full ${mirror} rounded-full object-cover ${frame.ready ? "" : "opacity-0"}`} />
             </CameraCircle>
           )}
@@ -1031,7 +1034,7 @@ export default function Recorder({
               {mode === "screen+camera" && !cameraWithScreen && (
                 <p className="text-xs text-warn-fg">This browser can&rsquo;t put your camera in a screen recording. Use Chrome, Edge or Brave, or choose Camera only.</p>
               )}
-              {mode !== "camera" && extensionBrowser && !extension && canShareScreen && (
+              {mode === "screen+camera" && extensionBrowser && !extension && canShareScreen && (
                 <p className="text-xs text-dim" data-testid="get-extension">
                   Want your camera bubble in the video wherever you drag it, on any web page you show?{" "}
                   <a href={extensionUrl()} target="_blank" rel="noopener" className="font-medium text-accent underline underline-offset-2">
@@ -1042,7 +1045,7 @@ export default function Recorder({
               )}
             </fieldset>
             <SettingsFold folded={recordedBefore}>
-            {mode === "screen+camera" && <CornerPicker corner={corner} onCorner={setCorner} />}
+            {mode === "screen+camera" && composes && <CornerPicker corner={corner} onCorner={setCorner} />}
 
             <div className="grid gap-3 text-sm">
               {mode !== "screen" && (!frontBack || sides.length > 1) && (
@@ -1123,8 +1126,8 @@ export default function Recorder({
               )}
               <button onClick={stop} className="flex-1 rounded-xl bg-red-600 px-4 py-3 font-semibold text-white hover:bg-red-700">Stop</button>
             </div>
-            {mode === "screen+camera" && <CornerPicker corner={corner} onCorner={setCorner} />}
-            {mode === "screen+camera" && !bubbleOpen && !wholeScreen && (
+            {mode === "screen+camera" && composes && <CornerPicker corner={corner} onCorner={setCorner} />}
+            {mode === "screen+camera" && !bubbleOpen && !wholeScreen && canBubble && (
               <button onClick={popOutBubble} className="rounded-xl border border-line-strong px-4 py-2 text-sm hover:bg-hover">Pop out camera bubble</button>
             )}
             <button onClick={askDiscard} className="text-sm text-dim underline-offset-2 hover:underline">Discard and start over</button>
@@ -1193,7 +1196,7 @@ const CORNER_LABEL: Record<CameraCorner, string> = { "top-left": "Top left", "to
  * (lib/recorder/compose.ts), on a 16:9 panel, so the inset across is the inset down times 9/16. Drag it and it
  * snaps to the nearest corner when let go; the recording follows from the next frame.
  */
-function CameraCircle({ corner, onCorner, children }: { corner: CameraCorner; onCorner: (c: CameraCorner) => void; children: ReactNode }) {
+function CameraCircle({ corner, onCorner, movable, children }: { corner: CameraCorner; onCorner: (c: CameraCorner) => void; movable: boolean; children: ReactNode }) {
   const [drag, setDrag] = useState<{ x0: number; y0: number; dx: number; dy: number } | null>(null);
   const inset = CIRCLE.inset * 100;
   const place = {
@@ -1203,13 +1206,15 @@ function CameraCircle({ corner, onCorner, children }: { corner: CameraCorner; on
   return (
     <div
       role="img"
-      aria-label={`Your camera, ${CORNER_LABEL[corner].toLowerCase()}. Drag to move it.`}
-      title="Drag to move your camera"
+      // Only where the circle goes into the video can it be moved (Safari and Firefox show the camera in a bubble instead).
+      aria-label={movable ? `Your camera, ${CORNER_LABEL[corner].toLowerCase()}. Drag to move it.` : "Your camera"}
+      title={movable ? "Drag to move your camera" : undefined}
       data-testid="camera-circle"
       data-corner={corner}
       style={{ height: `${CIRCLE.size * 100}%`, ...place, transform: drag ? `translate(${drag.dx}px, ${drag.dy}px)` : undefined }}
-      className={`absolute z-10 aspect-square touch-none select-none rounded-full ring-2 ring-white/90 ${drag ? "cursor-grabbing" : "cursor-grab transition-[top,bottom,left,right] duration-200"}`}
+      className={`absolute z-10 aspect-square touch-none select-none rounded-full ring-2 ring-white/90 ${!movable ? "" : drag ? "cursor-grabbing" : "cursor-grab transition-[top,bottom,left,right] duration-200"}`}
       onPointerDown={(e) => {
+        if (!movable) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         setDrag({ x0: e.clientX, y0: e.clientY, dx: 0, dy: 0 });
       }}

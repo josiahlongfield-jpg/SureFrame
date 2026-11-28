@@ -165,10 +165,16 @@ export default async function Connections({ searchParams }: { searchParams: Prom
               and sign in.
             </li>
             <li>
-              <a href="/connector/sureframe.mcpb" download className="font-medium underline" data-testid="desktop-download">
-                Download SureFrame for Claude Desktop
-              </a>
-              . If your computer asks which app to open it with, close that box.
+              {/* Claude Desktop is for computers: on a phone the download would only sit in the phone's files. */}
+              <span className="max-md:pointer-coarse:hidden">
+                <a href="/connector/sureframe.mcpb" download className="font-medium underline" data-testid="desktop-download">
+                  Download SureFrame for Claude Desktop
+                </a>
+                . If your computer asks which app to open it with, close that box.
+              </span>
+              <span className="hidden max-md:pointer-coarse:inline" data-testid="desktop-download-phone">
+                Open this page on your Mac or Windows computer to download SureFrame for Claude Desktop.
+              </span>
             </li>
             <li data-testid="desktop-install-step">
               In Claude Desktop, open Settings, then Extensions, and drag sureframe.mcpb from your Downloads folder onto that page.

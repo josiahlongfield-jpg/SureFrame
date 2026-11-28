@@ -68,7 +68,8 @@ export default function ScheduleFields({
   teamLabel?: string;
 }) {
   const set = (patch: Partial<Schedule>) => onChange({ ...value, ...patch });
-  const first = clientName?.split(" ")[0] ?? "client";
+  // The whole name: a first word alone can be "Test" or "Dr", which reads as a different person.
+  const first = clientName?.trim() || "the client";
   const zone = tz || browserTimeZone();
   // Someone is to be emailed, the due time is still ahead, and yet none of the chosen reminders can go (each one's time
   // has passed already, or falls too long after the due time): say so here, while it can still be changed.
@@ -144,14 +145,15 @@ export default function ScheduleFields({
   );
 }
 
-/** "Thu, 29 Oct 2026, 10:00 am" (or "Thu, Oct 29, 2026, 10:00 AM"), as this device writes dates. */
+/** "Thu, Oct 29, 2026, 10:00 AM": in words, so the date picker's own format can't mislead (O14), and written the same
+ *  way as the due dates on saved to-dos, so the two never look different side by side. */
 function DueInWords({ due }: { due: string }) {
   const [text, setText] = useState("");
   useEffect(() => {
     const d = new Date(due);
     if (Number.isNaN(d.getTime())) return setText("");
     try {
-      setText(new Intl.DateTimeFormat(navigator.languages?.length ? [...navigator.languages] : undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(d));
+      setText(new Intl.DateTimeFormat("en-US", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }).format(d));
     } catch {
       setText(d.toString());
     }
@@ -233,15 +235,7 @@ function RepeatPicker({ due, zone, value, onChange }: { due: string; zone: strin
           <div className="grid gap-2 rounded-lg bg-canvas p-3">
             <div className="flex flex-wrap items-center gap-2">
               Every
-              <input
-                type="number"
-                min={1}
-                max={365}
-                value={value.every}
-                onChange={(e) => onChange({ ...value, every: Math.max(1, Math.min(365, Number(e.target.value) || 1)) })}
-                aria-label="Repeat every"
-                className="w-16 rounded-lg border border-line-strong px-2 py-1"
-              />
+              <NumberBox min={1} max={365} value={value.every} onChange={(every) => onChange({ ...value, every })} label="Repeat every" />
               <select
                 value={value.unit}
                 onChange={(e) => {
@@ -345,7 +339,7 @@ export function ReminderPicker({ value, onChange }: { value: ReminderRule[]; onC
       </div>
       {adding && (
         <div className="flex flex-wrap items-center gap-2 rounded-lg bg-canvas p-3">
-          <input type="number" min={0} max={365} value={amount} onChange={(e) => setAmount(Math.max(0, Math.min(365, Number(e.target.value) || 0)))} aria-label="Reminder amount" className="w-16 rounded-lg border border-line-strong px-2 py-1" />
+          <NumberBox min={0} max={365} value={amount} onChange={setAmount} label="Reminder amount" />
           <select value={unit} onChange={(e) => setUnit(e.target.value as ReminderRule["unit"])} aria-label="Reminder unit" className="rounded-lg border border-line-strong bg-surface px-2 py-1">
             <option value="minute">minutes</option>
             <option value="hour">hours</option>
@@ -363,7 +357,8 @@ export function ReminderPicker({ value, onChange }: { value: ReminderRule[]; onC
           <button
             type="button"
             onClick={() => {
-              const r: ReminderRule = { amount, unit, ...(dayish && useAt ? { at } : {}) };
+              // "0 hours before" is the "At due time" chip: the same rule, so it can't show twice.
+              const r: ReminderRule = amount === 0 && !(dayish && useAt) ? { amount: 0, unit: "minute" } : { amount, unit, ...(dayish && useAt ? { at } : {}) };
               if (!has(r)) onChange([...value, r]);
               setAdding(false);
             }}
@@ -377,5 +372,33 @@ export function ReminderPicker({ value, onChange }: { value: ReminderRule[]; onC
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * A number box that can be cleared while typing: it keeps what's typed and only passes on whole numbers in range, so
+ * clearing "1" to type "2" gives 2, not 12. Leaving it with nothing usable puts the last good number back.
+ */
+function NumberBox({ value, min, max, onChange, label }: { value: number; min: number; max: number; onChange: (n: number) => void; label: string }) {
+  const [text, setText] = useState(String(value));
+  useEffect(() => {
+    setText((t) => (Number(t) === value && t.trim() !== "" ? t : String(value)));
+  }, [value]);
+  return (
+    <input
+      type="number"
+      inputMode="numeric"
+      min={min}
+      max={max}
+      value={text}
+      onChange={(e) => {
+        setText(e.target.value);
+        const n = Number(e.target.value);
+        if (e.target.value.trim() !== "" && Number.isInteger(n) && n >= min && n <= max) onChange(n);
+      }}
+      onBlur={() => setText(String(value))}
+      aria-label={label}
+      className="w-16 rounded-lg border border-line-strong px-2 py-1"
+    />
   );
 }

@@ -66,6 +66,8 @@ export const POST = handle(async (req: Request) => {
     // Extra client seats the new plan covers, which come off with the switch (lib/planChange.ts).
     seats: change.seats,
     staffSeats: change.staffSeats,
+    // What the business has now, so the dialog only says what actually carries over.
+    extras: { clientSeats: me.workspace.extraClientSeats, cloudBackup: me.workspace.cloudBackup, aiAssist: me.workspace.aiAssist },
     // Switching plans doesn't undo a cancellation; the dialog says so.
     cancelling: !!(change.sub.cancel_at || change.sub.cancel_at_period_end),
   });

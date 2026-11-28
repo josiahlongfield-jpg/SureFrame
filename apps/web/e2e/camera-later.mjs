@@ -58,7 +58,7 @@ const previewLive = (page) =>
     window.__cam = true;
     navigator.mediaDevices.dispatchEvent(new Event("devicechange"));
   });
-  const found = await page.waitForSelector("text=Camera found, so Screen and camera is selected again", { timeout: 10000 }).then(() => true, () => false);
+  const found = await page.waitForSelector("text=Camera found, so Screen + Camera is selected again", { timeout: 10000 }).then(() => true, () => false);
   ok("plugged in later: the recorder notices without a reload", found);
   ok("and the camera preview comes up", await previewLive(page));
   ok("and the camera list shows it", (await page.locator("select >> nth=0 >> option").count()) >= 2);

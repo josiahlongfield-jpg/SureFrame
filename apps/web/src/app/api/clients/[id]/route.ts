@@ -5,7 +5,7 @@ import { handle, HttpError, requireRole, requireUser } from "@/lib/session";
 import { MANY_CHANGES, rateLimit } from "@/lib/rateLimit";
 import { accessOf, clientScopeWhere } from "@/lib/permissions";
 import { NAME_MAX } from "@/lib/clients";
-import { optedOutBefore } from "@/lib/emailOptOut";
+import { optedOutBefore, rememberOptOut } from "@/lib/emailOptOut";
 import { forgetMovedClients } from "@/lib/notifications";
 
 // Deleting a client erases their recordings' files, and can wait out a team key reset (lib/clientRemoval.ts).
@@ -34,7 +34,8 @@ export const PATCH = handle(async (req: Request, ctx: { params: Promise<{ id: st
   await rateLimit(`client-edit:${workspace.id}`, 30, 3600, MANY_CHANGES);
   if (body.data.assignedToId !== undefined) requireRole(me, "OWNER", "ADMIN");
   const scope = clientScopeWhere(accessOf(me));
-  if (!(await db.client.findFirst({ where: { ...scope, id, removedAt: null }, select: { id: true } }))) throw new HttpError(404, "Client not found");
+  const before = await db.client.findFirst({ where: { ...scope, id, removedAt: null }, select: { email: true, remindersOff: true } });
+  if (!before) throw new HttpError(404, "Client not found");
   // Two clients with one email would get each other's emails. Only name the other client if this person can see them.
   if (body.data.email) {
     const taken = await db.client.findFirst({ where: { workspaceId: workspace.id, removedAt: null, id: { not: id }, email: { equals: body.data.email, mode: "insensitive" } }, select: { id: true, name: true } });
@@ -48,9 +49,13 @@ export const PATCH = handle(async (req: Request, ctx: { params: Promise<{ id: st
   }
   // A new email that turned this business's emails off before (on a client since deleted) starts with them off (MAIL-10).
   const optedOut = body.data.email ? (await optedOutBefore(workspace.id, [body.data.email])).size > 0 : false;
+  // "Emails off" belongs to the address that asked for it (lib/emailOptOut.ts): a different address starts with them on,
+  // unless it asked too. The old address's choice is kept, in case it's ever added back.
+  const moved = !!body.data.email && body.data.email.trim().toLowerCase() !== (before.email ?? "").trim().toLowerCase();
+  if (moved && before.remindersOff) await rememberOptOut(id);
   const res = await db.client.updateMany({
     where: { ...scope, id, removedAt: null },
-    data: { name: body.data.name, email: body.data.email === undefined ? undefined : body.data.email || null, assignedToId: body.data.assignedToId, ...(optedOut ? { remindersOff: true } : {}) },
+    data: { name: body.data.name, email: body.data.email === undefined ? undefined : body.data.email || null, assignedToId: body.data.assignedToId, ...(optedOut ? { remindersOff: true } : moved ? { remindersOff: false } : {}) },
   });
   if (res.count === 0) throw new HttpError(404, "Client not found");
   // Given to someone else: the previous staff member's bell lines and queued reply emails about them go too.

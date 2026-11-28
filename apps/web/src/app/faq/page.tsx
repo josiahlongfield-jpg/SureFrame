@@ -22,10 +22,15 @@ export default function Faq() {
           Can&rsquo;t find what you need? Ask in <Link href="/help" className="font-medium text-accent hover:underline">Help</Link> or email{" "}
           <a href={`mailto:${LEGAL.email}`} className="font-medium text-accent hover:underline">{LEGAL.email}</a>.
         </p>
-        <div className="mt-10 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="businesses" className="scroll-mt-20 text-xl font-semibold text-ink">For businesses</h2>
+        {/* Above both lists, since it opens the business and the client answers alike. */}
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-muted">
+            Jump to <a href="#businesses" className="font-medium text-accent hover:underline">for businesses</a> or{" "}
+            <a href="#clients" className="font-medium text-accent hover:underline">for clients</a>.
+          </p>
           <FaqExpandAll />
         </div>
+        <h2 id="businesses" className="mt-8 scroll-mt-20 text-xl font-semibold text-ink">For businesses</h2>
         <div className="mt-4">
           <FaqList items={BUSINESS_FAQ} />
         </div>

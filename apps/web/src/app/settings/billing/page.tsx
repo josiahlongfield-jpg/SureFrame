@@ -19,7 +19,7 @@ import { BRAND } from "@/lib/brand";
 import { zoned } from "@/lib/dates";
 import { videosUsed } from "@/lib/videoAllowance";
 import { paying, REFERRAL_PERCENT, referralCodeFor, referredBy } from "@/lib/referrals";
-import { appUrl } from "@/lib/stripe";
+import { appUrl, stripe } from "@/lib/stripe";
 import { db, type Workspace } from "@/lib/db";
 
 export const metadata: Metadata = { title: "Billing" };
@@ -33,7 +33,8 @@ async function AiAddOn({ workspace }: { workspace: Workspace }) {
       enabled={aiAssistActive(workspace)}
       canEnable={free || (!!paid && !!workspace.stripeSubscriptionId)}
       needsSubscription={!!workspace.complimentaryPlan && !workspace.stripeSubscriptionId && !free}
-      priceLabel={free || !paid ? null : `US$${paid.month} per month on ${PLANS[workspace.plan].name} (US$${paid.year} per year on yearly billing)`}
+      // Priced for how this business is billed: a yearly subscription adds it yearly.
+      priceLabel={free || !paid ? null : workspace.billingInterval === "year" ? `US$${paid.year} per year on ${PLANS[workspace.plan].name}` : `US$${paid.month} per month on ${PLANS[workspace.plan].name}`}
       usage={aiAssistActive(workspace) ? await summaryUsage(workspace) : null}
       modelReady={!!(await readManifest().catch(() => null))}
     />
@@ -244,6 +245,15 @@ async function Referrals({ workspace }: { workspace: Workspace }) {
   );
 }
 
+/** Whether a Stripe customer has any invoice. If Stripe can't be reached, the button shows, as it always did. */
+async function hasInvoices(customer: string) {
+  try {
+    return (await stripe().invoices.list({ customer, limit: 1 })).data.length > 0;
+  } catch {
+    return true;
+  }
+}
+
 export default async function Billing({ searchParams }: { searchParams: Promise<{ upgraded?: string; ws?: string }> }) {
   const { upgraded, ws } = await searchParams;
   await followTeamLink(ws, "/settings/billing");
@@ -252,6 +262,9 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
   if (!agreed && role !== "OWNER") redirect(agreePath("/settings/billing"));
   const plan = PLANS[workspace.plan];
   const comp = !!workspace.complimentaryPlan && !workspace.stripeSubscriptionId;
+  // Stripe's billing page, only when there's something on it: a subscription, or invoices from an earlier one. A
+  // discount code made for a Free business sets it up in Stripe with nothing to manage yet.
+  const manage = !!workspace.stripeCustomerId && (!!workspace.stripeSubscriptionId || (await hasInvoices(workspace.stripeCustomerId)));
   const freeLimit = PLANS.FREE.maxVideos;
   // A discount past its end that no webhook has cleared yet isn't shown, and a new code can be entered.
   const discount =
@@ -365,14 +378,14 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
             </p>
           )}
           <div className="mt-6 flex flex-wrap gap-3">
-            {workspace.stripeCustomerId && <ManageBillingButton />}
+            {manage && <ManageBillingButton />}
             {agreed && (
               <Link href="/pricing" className="rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-on-primary hover:bg-primary-hover">
                 {comp ? "Choose a paid plan" : workspace.plan === "FREE" ? "Upgrade" : "Change plan"}
               </Link>
             )}
           </div>
-          {workspace.stripeCustomerId && (
+          {manage && (
             <p className="mt-2 text-xs text-dim" data-testid="receipts-note">
               Manage subscription opens Stripe&apos;s billing page, where you can change your card and see or download past invoices. Receipts for your
               payments come by email from Link, Stripe&apos;s payment service; {BRAND.name} doesn&apos;t send its own.

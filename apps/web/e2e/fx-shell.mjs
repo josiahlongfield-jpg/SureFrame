@@ -59,7 +59,8 @@ if (emailLinks) {
   // ---- Email links: the check page, Send again and the rate-limit wording --------------------------------
   const addr = `fx-mail${stamp}@example.com`;
   await visitor.goto(`${BASE}/login?next=${encodeURIComponent("/pricing?plan=SOLO&interval=month")}`);
-  ok("from a plan on the pricing page: create-account wording", (await visitor.textContent("[data-testid=login-heading]")).trim() === "Create your free account");
+  // Existing customers pick plans too, so it isn't worded as a new free account.
+  ok("from a plan on the pricing page: sign in or create wording", (await visitor.textContent("[data-testid=login-heading]")).trim() === "Sign in or create your account");
   await visitor.fill('input[name="email"]', addr);
   await visitor.click("text=Email me a sign-in link");
   await visitor.waitForURL((u) => u.pathname === "/login/check");

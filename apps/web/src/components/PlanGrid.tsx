@@ -4,7 +4,8 @@ import type { Plan } from "@prisma/client";
 const ORDER: Plan[] = ["FREE", "SOLO", "STUDIO", "AGENCY"];
 
 const length = (min: number) => (min < 60 ? `${min} min` : `${min / 60} ${min === 60 ? "hour" : "hours"}`);
-const quality = (p: PlanLimits) => (p.maxResolution === 2160 ? "4K" : `${p.maxResolution}p`);
+// 4K is for screen recordings only; the camera records up to 1080p (lib/recorder/media.ts). The note under the heading says so.
+const quality = (p: PlanLimits) => (p.maxResolution === 2160 ? "4K*" : `${p.maxResolution}p`);
 
 /**
  * What's in which plan, side by side (V26): every value comes from lib/plans.ts, so it can't drift from the cards.
@@ -28,7 +29,7 @@ export default function PlanGrid() {
   return (
     <section className="mx-auto mt-12 max-w-3xl rounded-2xl border border-line bg-surface p-2 sm:p-6" aria-labelledby="compare-plans" data-testid="plan-grid">
       <h2 id="compare-plans" className="px-1 text-lg font-semibold text-ink">Compare plans</h2>
-      <p className="mt-1 px-1 text-xs text-dim">Monthly prices (choose Yearly above the plans to see yearly ones). Add-ons are optional and billed with your plan.</p>
+      <p className="mt-1 px-1 text-xs text-dim">Monthly prices (choose Yearly above the plans to see yearly ones). Add-ons are optional and billed with your plan. *4K is for screen recordings; the camera records up to 1080p.</p>
       <table className="mt-3 w-full table-fixed border-collapse text-xs sm:text-sm">
         <colgroup>
           <col className="w-[26%] sm:w-[34%]" />

@@ -259,7 +259,7 @@ export default function Planner({
     .sort((a, b) => (a.dueAt ?? "9999").localeCompare(b.dueAt ?? "9999"));
   const notes = items.filter((i) => i.kind === "NOTE");
   const done = items.filter((i) => i.kind === "TASK" && i.done);
-  const first = clientName?.split(" ")[0] ?? "client";
+  const first = clientName?.trim() || "the client";
   const who = clientName ?? "the client";
   // The bell promises an email, so it shows only what will really be sent: not to a client who turned emails off or
   // has never opened their personal link, and only the reminders still to come (one whose time had passed when the

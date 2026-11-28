@@ -318,23 +318,32 @@ const ReplyComposer = forwardRef<ReplyComposerHandle, Props>(function ReplyCompo
     };
   }, [phase]);
 
+  // Enter submits the form even while the button is greyed out, so two quick presses would send the text twice.
+  const sendingText = useRef(false);
   async function sendText(e: React.FormEvent) {
     e.preventDefault();
-    if (!text.trim()) return;
+    if (!text.trim() || sendingText.current) return;
+    sendingText.current = true;
     setTextBusy(true);
     setError(undefined);
-    const res = await fetch(`/api/videos/${videoId}/replies`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind: "TEXT", body: await encryptText(text, conversationKey), encrypted: true, timestampMs: currentTimeMs() }),
-    }).catch(() => null);
-    const data = await res?.json().catch(() => ({}));
-    setTextBusy(false);
+    let res: Response | null = null;
+    let data: { error?: string; reply?: ReplyDTO } | undefined;
+    try {
+      res = await fetch(`/api/videos/${videoId}/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind: "TEXT", body: await encryptText(text, conversationKey), encrypted: true, timestampMs: currentTimeMs() }),
+      }).catch(() => null);
+      data = await res?.json().catch(() => ({}));
+    } finally {
+      sendingText.current = false;
+      setTextBusy(false);
+    }
     if (!res?.ok) return setError(data?.error ?? "Couldn't send your reply. Check your connection and try again.");
     setText("");
     setTextSent(true);
     focusNext.current = "text";
-    onReplied(data.reply);
+    onReplied(data?.reply as ReplyDTO);
   }
 
   // Record stays enabled until the phase changes, several awaits into begin(): a double press in that gap would

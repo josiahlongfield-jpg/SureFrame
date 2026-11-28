@@ -117,7 +117,7 @@ export default function BrandingForm(props: { workspaceId: string; name: string;
         </label>
         <div>
           <p className="text-sm font-medium text-muted">Logo</p>
-          <p className="text-xs text-dim">PNG, JPG, WebP or SVG. A wide logo on a transparent background works best; large images are resized for you.</p>
+          <p className="text-xs text-dim">PNG, JPG, WebP, GIF or SVG. A wide logo on a transparent background works best; large images are resized for you.</p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <span className="grid h-14 w-40 place-items-center rounded-xl border border-dashed border-line-strong bg-canvas p-2">
               {logo ? (
