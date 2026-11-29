@@ -140,7 +140,12 @@ for (let i = 0; i < 3 && !(await qPage.isVisible("[data-testid=video-list]")); i
   await qPage.click("[data-testid=layout-list]");
   await qPage.waitForSelector("[data-testid=video-list]", { timeout: 8000 }).catch(() => {});
 }
-ok("List: one line per video, remembered", (await qPage.locator(`[data-testid=video-list] a[href="/v/${vid}"]`).count()) === 1 && (await qPage.context().cookies()).some((c) => c.name === "sf_inbox_layout" && c.value === "list"));
+{
+  const rows = await qPage.locator(`[data-testid=video-list] a[href="/v/${vid}"]`).count();
+  if (!rows) await qPage.screenshot({ path: `${shots}/personal-link-inbox-list-failed.png`, fullPage: true });
+  const jar = (await qPage.context().cookies()).map((c) => `${c.name}=${c.value.slice(0, 8)}`).join(" ");
+  ok("List: one line per video, remembered", rows === 1 && (await qPage.context().cookies()).some((c) => c.name === "sf_inbox_layout" && c.value === "list"), `rows=${rows} lists=${await qPage.locator("[data-testid=video-list]").count()} url=${qPage.url()} cookies=${jar}`);
+}
 await qPage.screenshot({ path: `${shots}/personal-link-inbox-list.png`, fullPage: true });
 ok("Back to video, from All my videos", await qPage.isVisible("[data-testid=back-to-video]"));
 await qPage.click("[data-testid=back-to-video]");
